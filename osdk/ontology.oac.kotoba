@@ -1,0 +1,108 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-3091
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.motorcycleplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-3091")
+  (:iri-base "https://itonami.cloud/ns/motorcycle-plant-operations#")
+
+  (class :motorcycle-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:motorcycle-plant-operations/DomainGovernedArtifact])
+    (:primary-key :motorcycle-plant-operations/entityId)
+    (:required [:motorcycle-plant-operations/entityId :motorcycle-plant-operations/productCategory :motorcycle-plant-operations/engineDisplacementCc :motorcycle-plant-operations/quantity :motorcycle-plant-operations/weldDefectRate :motorcycle-plant-operations/logTimestamp])
+    (:invariant "A ProductionBatch must have a non-null productCategory and a quantity greater than zero; weldDefectRate must be between 0.0 and 1.0 inclusiv")
+    (:meaning "governed-artifact"))
+
+  (class :motorcycle-plant-operations/EquipmentMaintenanceRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:motorcycle-plant-operations/DomainGovernedArtifact])
+    (:primary-key :motorcycle-plant-operations/entityId)
+    (:required [:motorcycle-plant-operations/entityId :motorcycle-plant-operations/equipmentType :motorcycle-plant-operations/scheduledDate :motorcycle-plant-operations/completedDate :motorcycle-plant-operations/isOverdue])
+    (:invariant "A SafetyConcern must have a severityLevel between 1 and 5; once isResolved is true, severityLevel cannot be modified.")
+    (:meaning "governed-artifact"))
+
+  (class :motorcycle-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:motorcycle-plant-operations/DomainGovernedArtifact])
+    (:primary-key :motorcycle-plant-operations/entityId)
+    (:required [:motorcycle-plant-operations/entityId :motorcycle-plant-operations/concernType :motorcycle-plant-operations/severityLevel :motorcycle-plant-operations/flaggedTimestamp :motorcycle-plant-operations/isResolved])
+    (:invariant "An AuditLedgerEntry is append-only: once isImmutable is true, no property may be altered and no new entries may reference it as a mutable ta")
+    (:meaning "immutable-record"))
+
+  (class :motorcycle-plant-operations/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:motorcycle-plant-operations/DomainGovernedArtifact])
+    (:primary-key :motorcycle-plant-operations/entityId)
+    (:required [:motorcycle-plant-operations/entityId :motorcycle-plant-operations/destinationRegion :motorcycle-plant-operations/unitCount :motorcycle-plant-operations/dispatchDate :motorcycle-plant-operations/isInTransit])
+    (:invariant "An EquipmentMaintenanceRecord must have a scheduledDate; if completedDate is set, it must be on or after scheduledDate.")
+    (:meaning "governed-artifact"))
+
+  (class :motorcycle-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:motorcycle-plant-operations/DomainGovernedArtifact])
+    (:primary-key :motorcycle-plant-operations/entityId)
+    (:required [:motorcycle-plant-operations/entityId :motorcycle-plant-operations/actionKind :motorcycle-plant-operations/governorVerdict :motorcycle-plant-operations/recordedTimestamp :motorcycle-plant-operations/isImmutable])
+    (:invariant "A ShipmentOrder must have a unitCount greater than zero and a non-null destinationRegion; dispatchDate must not be null once isInTransit is")
+    (:meaning "governed-artifact"))
+
+  (relation :motorcycle-plant-operations/batchContainsSafetyConcern
+    (:from :motorcycle-plant-operations/ProductionBatch)
+    (:to :motorcycle-plant-operations/SafetyConcern)
+    (:foreign-key :motorcycle-plant-operations/entityId))
+
+  (relation :motorcycle-plant-operations/batchFulfillsShipment
+    (:from :motorcycle-plant-operations/ProductionBatch)
+    (:to :motorcycle-plant-operations/ShipmentOrder)
+    (:foreign-key :motorcycle-plant-operations/entityId))
+
+  (relation :motorcycle-plant-operations/maintenanceAffectsBatch
+    (:from :motorcycle-plant-operations/EquipmentMaintenanceRecord)
+    (:to :motorcycle-plant-operations/ProductionBatch)
+    (:foreign-key :motorcycle-plant-operations/entityId))
+
+  (relation :motorcycle-plant-operations/ledgerEntryCoversBatch
+    (:from :motorcycle-plant-operations/AuditLedgerEntry)
+    (:to :motorcycle-plant-operations/ProductionBatch)
+    (:foreign-key :motorcycle-plant-operations/entityId))
+
+  (relation :motorcycle-plant-operations/ledgerEntryCoversSafetyConcern
+    (:from :motorcycle-plant-operations/AuditLedgerEntry)
+    (:to :motorcycle-plant-operations/SafetyConcern)
+    (:foreign-key :motorcycle-plant-operations/entityId))
+
+  (action :motorcycle-plant-operations/log-production-batch
+    (:target :motorcycle-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Record a new production batch with product category, engine displacement, quantity, and weld defect rate."))
+
+  (action :motorcycle-plant-operations/schedule-equipment-maintenance
+    (:target :motorcycle-plant-operations/EquipmentMaintenanceRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or update a maintenance schedule entry for welding, assembly, or test-bench equipment."))
+
+  (action :motorcycle-plant-operations/flag-safety-concern
+    (:target :motorcycle-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Raise a new safety concern with a classification and severity level for review by the plant operator."))
+
+  (action :motorcycle-plant-operations/coordinate-outbound-shipment
+    (:target :motorcycle-plant-operations/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new shipment order linking finished units from a production batch to a destination region."))
+
+  (action :motorcycle-plant-operations/append-audit-ledger-entry
+    (:target :motorcycle-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable governance decision record to the append-only audit ledger."))
+
+)
